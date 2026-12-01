@@ -22,10 +22,6 @@ if TYPE_CHECKING:
     from dissect.fat.c_exfat import PRIMARY_DIRENT, SECONDARY_DIRENT
 
 
-# Main boot region is 12 sectors long
-BOOT_REGION_SIZE = 512 * 12
-
-
 class ExFAT(FS):
     """exFAT filesystem implementation.
 
@@ -38,20 +34,20 @@ class ExFAT(FS):
         self.type = FatType.EXFAT
 
         fh.seek(0)
-        boot_region = fh.read(BOOT_REGION_SIZE)
-        self.boot_sector = c_exfat.BOOT_SECTOR(boot_region)
+        self.boot_sector = c_exfat.BOOT_SECTOR(fh)
         validate_boot_sector(self.boot_sector)
-
-        # Checksum is calculated over the first 11 sectors
-        self.checksum = _checksum32(boot_region[: BOOT_REGION_SIZE - 512])
-        # Read the stored checksum
-        if self.checksum != c_exfat.uint32(boot_region[BOOT_REGION_SIZE - 512 : BOOT_REGION_SIZE]):
-            raise InvalidBootSector("Invalid exFAT boot region checksum")
 
         # Sector size in bytes
         self.sector_size = 1 << self.boot_sector.BytesPerSectorShift
         # Cluster size in bytes
         self.cluster_size = self.sector_size * (1 << self.boot_sector.SectorsPerClusterShift)
+
+        # Checksum is calculated over the first 11 sectors
+        fh.seek(0)
+        self.checksum = _checksum32(fh.read(11 * self.sector_size))
+        # The stored checksum is at the start of the 12th sector
+        if self.checksum != c_exfat.uint32(fh):
+            raise InvalidBootSector("Invalid exFAT boot region checksum")
 
         fat_stream = RangeStream(
             fh,
@@ -73,9 +69,11 @@ class ExFAT(FS):
 
         self.volume_label = ""
         with self.root.open() as rootfh:
-            dirent = c_exfat.VOLUME_LABEL_DIRENT(rootfh)
-            if dirent.EntryType == c_exfat.EXFAT_DIRENT_TYPE_VOLUME_LABEL:
-                self.volume_label = bytes(dirent.VolumeLabel).decode("utf-16").rstrip("\x00")
+            # The volume label entry can be anywhere in the root directory
+            for entry in iter_dirent(DirectoryEntry, self, rootfh):
+                if entry.type == c_exfat.EXFAT_DIRENT_TYPE_VOLUME_LABEL:
+                    self.volume_label = bytes(entry.dirent.VolumeLabel).decode("utf-16-le").rstrip("\x00")
+                    break
 
         # Volume serial number, hex encoded
         self.volume_id = f"{self.boot_sector.VolumeSerialNumber:x}"
@@ -182,7 +180,7 @@ class DirectoryEntry(BaseDirectoryEntry):
         name_entries: list[c_exfat.FILE_NAME_DIRENT] = [
             e for e in self.secondary_dirents if e.EntryType == c_exfat.EXFAT_DIRENT_TYPE_FILE_NAME
         ]
-        return b"".join([bytes(e.FileName) for e in name_entries]).decode("utf-16").rstrip("\x00")
+        return b"".join([bytes(e.FileName) for e in name_entries]).decode("utf-16-le").rstrip("\x00")
 
     @cached_property
     def attr(self) -> int:
@@ -321,18 +319,18 @@ def validate_boot_sector(sector: c_exfat.BOOT_SECTOR | bytes) -> None:
             f"Invalid exFAT BytesPerSectorShift, must be between 9 and 12: {sector.BytesPerSectorShift}"
         )
 
-    if sector.SectorsPerClusterShift not in range(25 - sector.BytesPerSectorShift):
+    if sector.SectorsPerClusterShift not in range(26 - sector.BytesPerSectorShift):
         raise InvalidBootSector(
             f"Invalid exFAT SectorsPerClusterShift, must be between 0 and {25 - sector.BytesPerSectorShift}: "
             f"{sector.SectorsPerClusterShift}"
         )
 
     max_fat_offset = sector.ClusterHeapOffset - (sector.FatLength * sector.NumberOfFats)
-    if 24 < sector.FatOffset > max_fat_offset:
+    if not 24 <= sector.FatOffset <= max_fat_offset:
         raise InvalidBootSector(f"Invalid exFAT FatOffset, must be between 24 and {max_fat_offset}: {sector.FatOffset}")
 
-    if sector.ClusterCount > 0x0FFFFFF5:
-        raise InvalidBootSector(f"Invalid exFAT ClusterCount, must be less than 0x0FFFFFF5: 0x{sector.ClusterCount:x}")
+    if sector.ClusterCount > 0xFFFFFFF5:
+        raise InvalidBootSector(f"Invalid exFAT ClusterCount, must be at most 0xFFFFFFF5: 0x{sector.ClusterCount:x}")
 
     vol_length_min = 1 << (20 - sector.BytesPerSectorShift)
     if sector.VolumeLength < vol_length_min:
