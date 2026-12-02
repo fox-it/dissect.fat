@@ -52,7 +52,7 @@ class FS:
             path: The path to the directory entry.
             dirent: The directory entry to start the search from. Defaults to the root directory.
         """
-        dirent = dirent if dirent else self.root
+        dirent = dirent or self.root
 
         # Programmatically we will often use the `/` separator, so replace it with the native path separator of FAT
         # `/` is an illegal character in FAT filenames, so it's safe to replace
