@@ -319,7 +319,7 @@ class FAT:
         run_size = 1
 
         for cl in chain:
-            if cl == run_start + run_size:
+            if cl - reserved == run_start + run_size:
                 run_size += 1
             else:
                 yield (run_start, run_size)

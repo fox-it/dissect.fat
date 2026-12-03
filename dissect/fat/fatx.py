@@ -7,7 +7,7 @@ from functools import cached_property
 from typing import TYPE_CHECKING, BinaryIO
 
 from dissect.util.stream import RangeStream
-from dissect.util.ts import dostimestamp
+from dissect.util.ts import fatxtimestamp
 
 from dissect.fat.base import FAT, FS, BaseDirectoryEntry, FatType, iter_dirent
 from dissect.fat.c_fat import c_fat
@@ -117,7 +117,7 @@ class DirectoryEntry(BaseDirectoryEntry):
 
     @cached_property
     def size(self) -> int:
-        if self.dirent is None:
+        if self.is_directory():
             return super().size
 
         return self.dirent.FileSize
@@ -129,23 +129,23 @@ class DirectoryEntry(BaseDirectoryEntry):
     @cached_property
     def ctime(self) -> datetime.datetime:
         if self.dirent and self.dirent.CreationTime:
-            return dostimestamp(self.dirent.CreationTime)
+            return fatxtimestamp(self.dirent.CreationTime)
 
-        return super().ctime
+        return fatxtimestamp(0)
 
     @cached_property
     def atime(self) -> datetime.datetime:
         if self.dirent and self.dirent.LastAccessTime:
-            return dostimestamp(self.dirent.LastAccessTime)
+            return fatxtimestamp(self.dirent.LastAccessTime)
 
-        return super().atime
+        return fatxtimestamp(0)
 
     @cached_property
     def mtime(self) -> datetime.datetime:
         if self.dirent and self.dirent.LastWriteTime:
-            return dostimestamp(self.dirent.LastWriteTime)
+            return fatxtimestamp(self.dirent.LastWriteTime)
 
-        return super().mtime
+        return fatxtimestamp(0)
 
     def _iterdir(self, fh: BinaryIO) -> Iterator[DirectoryEntry]:
         yield from iter_dirent(DirectoryEntry, self.fs, fh)
