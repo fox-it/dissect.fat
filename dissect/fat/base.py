@@ -1,3 +1,5 @@
+"""Code that the FAT, exFAT and FATX filesystems share."""
+
 from __future__ import annotations
 
 import datetime

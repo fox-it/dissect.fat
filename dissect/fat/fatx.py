@@ -1,5 +1,13 @@
-# References:
-# - https://github.com/mborgerson/fatx
+"""FATX filesystem.
+
+FATX is a simplified FAT filesystem of the original Xbox.
+The Xbox 360 uses a variant that this module currently does not read.
+
+References:
+    - https://github.com/XboxDev/fatx
+    - https://aerosoul94.github.io/blog/2020/02/25/fatx-reading-and-recovery.html
+"""
+
 from __future__ import annotations
 
 import io

@@ -1,8 +1,13 @@
-# References:
-# - https://github.com/mborgerson/fatx
-# - https://aerosoul94.github.io/blog/2020/02/25/fatx-reading-and-recovery.html
-# - https://github.com/MrMilenko/Theseus
-# With some creative naming liberty taken from the other FAT implementations
+"""Structure definitions for FATX, the filesystem of the original Xbox.
+
+Some names are taken from the other FAT implementations.
+
+References:
+    - https://github.com/XboxDev/fatx
+    - https://aerosoul94.github.io/blog/2020/02/25/fatx-reading-and-recovery.html
+    - https://github.com/MrMilenko/Theseus
+"""
+
 from __future__ import annotations
 
 from dissect.cstruct import cstruct
