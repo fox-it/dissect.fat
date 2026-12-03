@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import datetime
+import gzip
 
 import pytest
 
+from dissect.fat.exception import FileNotFoundError
 from dissect.fat.fat import FATFS
 from tests._util import absolute_path
 
@@ -114,3 +116,23 @@ def test_fat(
                 assert file3.ctime == datetime.datetime(2021, 7, 15, 14, 43, 56, 30000)  # noqa: DTZ001
                 assert file3.mtime == datetime.datetime(2021, 7, 15, 14, 43, 56)  # noqa: DTZ001
                 assert file3.atime == datetime.datetime(2021, 7, 15, 0, 0)  # noqa: DTZ001
+
+
+def test_fat_lfn_checksum() -> None:
+    # A 256 KiB FAT12 volume from mkfs.vfat --invariant, with entries written directly into the root directory:
+    # REALNAME.TXT follows a long name "orphan-long-name.txt" whose checksum is that of another short name
+    # (ORPHAN~1.TXT), as left behind when a writer without long name support renames a file. GOODLO~1.TXT and
+    # ANOTHE~1.TXT have long names with a valid checksum. fsck.fat reports the mismatch.
+    with gzip.open(absolute_path("_data/fat12_lfn_checksum.bin.gz"), "rb") as fh:
+        fs = FATFS(fh)
+
+        entries = {e.name: e for e in fs.root.iterdir()}
+        assert set(entries.keys()) == {"REALNAME.TXT", "good long name.txt", "another long name.txt"}
+        assert entries["good long name.txt"].short_name == "GOODLO~1.TXT"
+        assert entries["REALNAME.TXT"].long_name == ""
+
+        assert fs.get("REALNAME.TXT").open().read() == b"real\n"
+        assert fs.get("another long name.txt").open().read() == b"another\n"
+
+        with pytest.raises(FileNotFoundError):
+            fs.get("orphan-long-name.txt")
