@@ -1,5 +1,8 @@
-# Resources:
-# - https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification
+"""Structure definitions for exFAT.
+
+References:
+    - https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification
+"""
 
 from __future__ import annotations
 
