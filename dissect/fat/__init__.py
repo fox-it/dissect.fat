@@ -13,6 +13,7 @@ from dissect.fat.exception import (
     InvalidBootSector,
     InvalidDirectoryError,
     InvalidHeaderMagic,
+    IsADirectoryError,
     LastEmptyDirectoryError,
     NotADirectoryError,
 )
@@ -36,6 +37,7 @@ __all__ = [
     "InvalidBootSector",
     "InvalidDirectoryError",
     "InvalidHeaderMagic",
+    "IsADirectoryError",
     "LastEmptyDirectoryError",
     "NotADirectoryError",
     "c_exfat",
