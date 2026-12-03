@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime
+import gzip
 
 import pytest
 
@@ -114,3 +115,26 @@ def test_fat(
                 assert file3.ctime == datetime.datetime(2021, 7, 15, 14, 43, 56, 30000)  # noqa: DTZ001
                 assert file3.mtime == datetime.datetime(2021, 7, 15, 14, 43, 56)  # noqa: DTZ001
                 assert file3.atime == datetime.datetime(2021, 7, 15, 0, 0)  # noqa: DTZ001
+
+
+def test_fat_short_name_case() -> None:
+    # A 256 KiB FAT12 volume from mkfs.vfat --invariant, with 8.3 entries written directly into the root directory
+    # and a subdirectory. They have no long name and NtByte 0x18 (NOTES.TXT, DATA.BIN), 0x08 (README.MD, LOWDIR),
+    # 0x10 (MIXED.TXT) or 0 (UPPER.TXT), which is how Windows NT and later, and Linux with shortname=winnt, store
+    # names such as "notes.txt". LONGNA~1.TXT has flags 0x18 and the long name "Long Name.txt".
+    with gzip.open(absolute_path("_data/fat12_short_name_case.bin.gz"), "rb") as fh:
+        fs = FATFS(fh)
+
+        entries = {e.name: e for e in fs.root.iterdir()}
+        assert set(entries.keys()) == {"notes.txt", "readme.MD", "MIXED.txt", "UPPER.TXT", "lowdir", "Long Name.txt"}
+
+        # The short name stays as stored on disk
+        assert entries["notes.txt"].short_name == "NOTES.TXT"
+        assert entries["lowdir"].short_name == "LOWDIR"
+        assert entries["Long Name.txt"].short_name == "LONGNA~1.TXT"
+
+        assert [e.name for e in entries["lowdir"].iterdir()] == [".", "..", "data.bin"]
+
+        assert fs.get("notes.txt").open().read() == b"notes\n"
+        assert fs.get("LOWDIR/DATA.BIN").open().read() == b"data\n"
+        assert fs.get("lowdir/data.bin").open().read() == b"data\n"

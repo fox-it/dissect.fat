@@ -197,7 +197,19 @@ class DirectoryEntry(BaseDirectoryEntry):
     @cached_property
     def name(self) -> str:
         """Return the canonical name of the directory entry."""
-        return self.long_name or self.short_name
+        if self.long_name:
+            return self.long_name
+
+        if self.dirent is None:
+            return self.short_name
+
+        # Without a long name, the NtByte flags tell whether the base name and extension are shown in lowercase
+        base, ext = self._short_name_parts()
+        if self.dirent.NtByte & c_fat.FAT_DIRENT_NT_BYTE_8_LOWER_CASE:
+            base = base.lower()
+        if self.dirent.NtByte & c_fat.FAT_DIRENT_NT_BYTE_3_LOWER_CASE:
+            ext = ext.lower()
+        return f"{base}.{ext}" if ext else base
 
     @cached_property
     def long_name(self) -> str | None:
@@ -209,13 +221,18 @@ class DirectoryEntry(BaseDirectoryEntry):
     @cached_property
     def short_name(self) -> str:
         """Construct short file name (SFN) from DIR_Name."""
+        base, ext = self._short_name_parts()
+        return f"{base}.{ext}" if ext else base
+
+    def _short_name_parts(self) -> tuple[str, str]:
+        """Return the base name and extension of the short file name (SFN), as stored in DIR_Name."""
         dir_name = bytearray(self.dirent.FileName)
         if dir_name[0] == 0x05:
             dir_name[0] = 0xE5
 
         base = dir_name[:8].decode(self.fs.encoding).rstrip("\x00").rstrip()
         ext = dir_name[8:].decode(self.fs.encoding).rstrip("\x00").rstrip()
-        return f"{base}.{ext}" if ext else base
+        return base, ext
 
     @cached_property
     def attr(self) -> int:
