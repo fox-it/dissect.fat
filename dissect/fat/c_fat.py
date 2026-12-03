@@ -128,6 +128,13 @@ typedef struct _LFN_DIRENT {
 } LFN_DIRENT;
 
 #define FAT_LAST_LONG_ENTRY             0x40    // Ordinal field
+
+//
+//  NtByte flags for an 8.3 name that is displayed in lowercase
+//
+
+#define FAT_DIRENT_NT_BYTE_8_LOWER_CASE 0x08
+#define FAT_DIRENT_NT_BYTE_3_LOWER_CASE 0x10
 """
 
 c_fat = cstruct(fat_def)
