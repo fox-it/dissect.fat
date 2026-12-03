@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import datetime
+import gzip
+from io import BytesIO
 
 import pytest
 
@@ -114,3 +116,29 @@ def test_fat(
                 assert file3.ctime == datetime.datetime(2021, 7, 15, 14, 43, 56, 30000)  # noqa: DTZ001
                 assert file3.mtime == datetime.datetime(2021, 7, 15, 14, 43, 56)  # noqa: DTZ001
                 assert file3.atime == datetime.datetime(2021, 7, 15, 0, 0)  # noqa: DTZ001
+
+
+def test_fat_volume_label() -> None:
+    # A 256 KiB FAT12 volume from mkfs.vfat --invariant, which leaves "NO NAME" as the label in the boot sector, with
+    # a volume label entry "ROOTLABEL" and FILE.TXT written directly into the root directory. fatlabel and blkid
+    # report ROOTLABEL, and fsck.fat reports the mismatch.
+    with gzip.open(absolute_path("_data/fat12_volume_label.bin.gz"), "rb") as fh:
+        buf = fh.read()
+
+    fs = FATFS(BytesIO(buf))
+
+    assert bytes(fs.boot_sector.VolumeLabel) == b"NO NAME    "
+    assert fs.volume_label == "ROOTLABEL"
+
+    entries = {e.name: e for e in fs.root.iterdir()}
+    assert set(entries.keys()) == {"ROOTLABEL", "FILE.TXT"}
+    assert entries["ROOTLABEL"].is_volume_id()
+    assert entries["ROOTLABEL"].short_name == "ROOTLABEL"
+
+    # Without a label entry in the root directory, the label from the boot sector is used
+    bpb = fs.boot_sector.Bpb
+    root_offset = (bpb.ReservedSectors + bpb.Fats * fs.fat_size) * fs.sector_size
+    assert buf[root_offset : root_offset + 11] == b"ROOTLABEL  "
+    deleted = bytearray(buf)
+    deleted[root_offset] = 0xE5
+    assert FATFS(BytesIO(deleted)).volume_label == "NO NAME"
