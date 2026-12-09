@@ -1,7 +1,13 @@
-# References:
-# - https://ogris.de/fatrepair/fat.c
-# - https://github.com/nathanhi/pyfatfs
-# - https://download.microsoft.com/download/1/6/1/161ba512-40e2-4cc9-843a-923143f3456c/fatgen103.doc
+"""FAT12, FAT16 and FAT32 filesystems.
+
+FAT is the filesystem of MS-DOS. It is still common on USB drives, memory cards and UEFI system partitions.
+
+References:
+    - https://ogris.de/fatrepair/fat.c
+    - https://github.com/nathanhi/pyfatfs
+    - https://download.microsoft.com/download/1/6/1/161ba512-40e2-4cc9-843a-923143f3456c/fatgen103.doc
+"""
+
 from __future__ import annotations
 
 from functools import cached_property

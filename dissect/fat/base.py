@@ -1,3 +1,5 @@
+"""Code that the FAT, exFAT and FATX filesystems share."""
+
 from __future__ import annotations
 
 import datetime
@@ -29,6 +31,7 @@ class FatType(Enum):
     FAT16 = auto()
     FAT32 = auto()
     EXFAT = auto()
+    FATX = auto()
 
 
 class FS:
@@ -318,7 +321,7 @@ class FAT:
         run_size = 1
 
         for cl in chain:
-            if cl == run_start + run_size:
+            if cl - reserved == run_start + run_size:
                 run_size += 1
             else:
                 yield (run_start, run_size)

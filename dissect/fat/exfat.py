@@ -1,5 +1,11 @@
-# Resources:
-# - https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification
+"""exFAT filesystem.
+
+exFAT is a FAT filesystem for flash storage, for example SDXC memory cards and large USB drives.
+
+References:
+    - https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification
+"""
+
 from __future__ import annotations
 
 import datetime
