@@ -92,13 +92,22 @@ class FATFS(FS):
         self.fat = FAT(fat_stream, fat_stream.size, bits_per_entry)
         self.data = RangeStream(fh, self.first_data_sector * self.sector_size, data_sec * self.sector_size)
 
-        # Volume label with stripped padding
-        self.volume_label = bytes(self.boot_sector.VolumeLabel).strip(b"\x20").decode(encoding)
-
         # Volume serial number, hex encoded
         self.volume_id = f"{self.boot_sector.Id:x}"
 
         self.root = RootDirectory(self)
+
+    @cached_property
+    def volume_label(self) -> str:
+        """Return the volume label with stripped padding.
+
+        The label entry in the root directory takes precedence over the copy in the boot sector, which not every
+        writer keeps up to date when relabeling a volume.
+        """
+        for entry in self.root.iterdir():
+            if entry.is_volume_id() and not entry.is_directory():
+                return entry.name
+        return bytes(self.boot_sector.VolumeLabel).strip(b"\x20").decode(self.encoding)
 
     def _match(self, name: str, dirent: DirectoryEntry) -> bool:
         return name in (dirent.long_name.upper(), dirent.short_name.upper())
@@ -218,6 +227,10 @@ class DirectoryEntry(BaseDirectoryEntry):
         dir_name = bytearray(self.dirent.FileName)
         if dir_name[0] == 0x05:
             dir_name[0] = 0xE5
+
+        # The volume label is one 11 character name, not split into a name and extension
+        if self.is_volume_id() and not self.is_directory():
+            return dir_name.decode(self.fs.encoding).rstrip("\x00").rstrip()
 
         base = dir_name[:8].decode(self.fs.encoding).rstrip("\x00").rstrip()
         ext = dir_name[8:].decode(self.fs.encoding).rstrip("\x00").rstrip()
