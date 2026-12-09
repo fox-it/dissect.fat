@@ -208,6 +208,12 @@ class DirectoryEntry(BaseDirectoryEntry):
     @cached_property
     def long_name(self) -> str | None:
         """Construct long file name (LFN) from LDIR_Name parts."""
+        # A long name only belongs to the short entry after it if its checksum matches. A mismatch means the
+        # short entry was renamed or replaced without updating the long name, so the short name is used.
+        checksum = lfn_checksum(bytes(self.dirent.FileName))
+        if any(e.Checksum != checksum for e in self.secondary_dirents):
+            return ""
+
         ldirents = sorted(self.secondary_dirents, key=lambda e: e.Ordinal & 0x3F)
         name_parts = (bytes(e.Name1 + e.Name2 + e.Name3) for e in ldirents)
         return c_fat.wchar[None](b"".join(name_parts) + b"\x00\x00")
@@ -312,6 +318,14 @@ class RootDirectory(DirectoryEntry):
 
 
 VALID_BPB_MEDIA = {0xF0, 0xF8, 0xF9, 0xFA, 0xFB, 0xFC, 0xFD, 0xFE, 0xFF}
+
+
+def lfn_checksum(name: bytes) -> int:
+    """Calculate the checksum of an 11 byte short name as stored in the checksum field of its long name entries."""
+    checksum = 0
+    for c in name:
+        checksum = (((checksum & 1) << 7) + (checksum >> 1) + c) & 0xFF
+    return checksum
 
 
 def validate_boot_sector(sector: c_fat.BOOT_SECTOR | bytes) -> None:
