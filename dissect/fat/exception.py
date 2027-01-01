@@ -21,6 +21,10 @@ class FreeClusterError(Error):
     pass
 
 
+class ClusterChainLoopError(Error):
+    pass
+
+
 class DeletedDirectoryError(Error):
     pass
 
