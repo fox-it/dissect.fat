@@ -15,6 +15,7 @@ from dissect.util.stream import RunlistStream
 from dissect.fat.c_fat import c_fat
 from dissect.fat.exception import (
     BadClusterError,
+    ClusterChainLoopError,
     DeletedDirectoryError,
     FileNotFoundError,
     FreeClusterError,
@@ -283,6 +284,11 @@ class FAT:
             cluster: The starting cluster number.
         """
         bits = self.bits_per_entry
+        start = cluster
+
+        # Brent's cycle detection: a chain that loops never reaches an end of cluster chain value, so remember the
+        # cluster a power of two steps back, and meeting it again is a loop
+        saved, power, length, steps = cluster, 1, 0, 0
 
         while True:
             value = self.get(cluster)
@@ -305,6 +311,15 @@ class FAT:
                 raise FreeClusterError(cluster)
 
             cluster = value
+
+            # A chain longer than the FAT has entries loops too
+            steps += 1
+            if cluster == saved or steps > self.entry_count:
+                raise ClusterChainLoopError(f"Cluster chain from cluster {start} loops (at cluster {cluster})")
+
+            length += 1
+            if length == power:
+                saved, power, length = cluster, power * 2, 0
 
     def runlist(self, cluster: int, *, reserved: int = 2) -> Iterator[tuple[int, int]]:
         """Create a runlist from a cluster chain.
